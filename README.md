@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # American Industrial Safety Product Flask + React Pricing Agent
 
 This project is a Flask backend plus React frontend for the American Industrial
@@ -165,3 +166,6 @@ audit files while preserving the same approval workflow on screen.
 The product catalog is still a local sample dataset. Before production use,
 connect the Quest catalog, inventory, account pricing, approvals, audit trail,
 and publishing steps to authenticated internal systems.
+=======
+# American-industrial-safety-product
+>>>>>>> 8860cb00ffcab2cc7163a206d1f3787e028a4046
