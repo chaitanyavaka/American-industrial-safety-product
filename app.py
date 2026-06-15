@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import json
 import os
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
+from threading import Lock
 from typing import Any
 
 from dotenv import load_dotenv
@@ -21,7 +23,8 @@ ENV_FILE = BASE_DIR / ".env"
 load_dotenv(ENV_FILE)
 
 IS_VERCEL = bool(os.getenv("VERCEL") or os.getenv("VERCEL_ENV"))
-VERCEL_LIVE_LOOKUP_ENABLED = os.getenv("QUEST_ENABLE_VERCEL_LIVE", "").strip().lower() in {"1", "true", "yes"}
+VERCEL_AMAZON_LOOKUP_ENABLED = os.getenv("QUEST_ENABLE_VERCEL_AMAZON_LOOKUP", "").strip().lower() in {"1", "true", "yes"}
+DEMO_PREVIEW_MODE = os.getenv("QUEST_DEMO_PREVIEW_MODE", "").strip().lower() in {"1", "true", "yes"}
 
 
 def load_catalog() -> dict[str, Any]:
@@ -39,7 +42,7 @@ def create_app() -> Flask:
     app = Flask(__name__, static_folder=None)
     catalog_data = load_catalog()
     agent = QuestPricingAgent(catalog_data)
-    market_data = LiveMarketDataService()
+    catalog_lock = Lock()
     latest_analysis_by_sku: dict[str, dict[str, Any]] = {}
 
     def find_catalog_product(sku: str) -> dict[str, Any] | None:
@@ -51,14 +54,23 @@ def create_app() -> Flask:
             handle.write(json.dumps(entry) + "\n")
 
     def persistence_enabled() -> bool:
-        return not IS_VERCEL
+        return not IS_VERCEL and not DEMO_PREVIEW_MODE
 
     def live_catalog_run_enabled() -> bool:
-        return not IS_VERCEL or VERCEL_LIVE_LOOKUP_ENABLED
+        if os.getenv("QUEST_MARKET_DATA_MODE", "sandbox").strip().lower() == "sandbox":
+            return True
+        return not IS_VERCEL or VERCEL_AMAZON_LOOKUP_ENABLED
+
+    def catalog_analysis_workers() -> int:
+        try:
+            configured = int(os.getenv("QUEST_CATALOG_ANALYSIS_WORKERS", "2"))
+        except ValueError:
+            configured = 2
+        return max(1, min(configured, 3))
 
     def summarize_analysis_for_catalog(result: dict[str, Any]) -> dict[str, Any]:
         calc = result.get("calculation", {})
-        competitors = result.get("competitors", [])[:6]
+        competitors = result.get("competitors", [])[:12]
         return {
             "recommended_price": calc.get("recommended_price"),
             "risk": calc.get("risk"),
@@ -140,19 +152,21 @@ def create_app() -> Flask:
         strategy: str,
         demand_units: int | None = None,
         stock_override: int | None = None,
+        include_competitor_details: bool | None = None,
     ) -> dict[str, Any]:
         product = agent.find_product(sku)
         competitor_override = []
         market_override_applied = True
         excluded_competitors = []
         live_candidate_count = 0
-        market_mode = "live_requested"
-        market_provider = "live lookup"
-        market_message = "Live competitor lookup is running."
-        use_live_lookup = live_catalog_run_enabled()
+        market_mode = "amazon_requested"
+        market_provider = "Amazon"
+        market_message = "Amazon competitor lookup is running."
 
-        if use_live_lookup:
-            live_result = market_data.fetch_for_product(sku, product)
+        if live_catalog_run_enabled():
+            live_result = LiveMarketDataService(
+                include_competitor_details=include_competitor_details
+            ).fetch_for_product(sku, product)
             market_provider = live_result.provider
             market_message = live_result.message
             excluded_competitors = live_result.rejected_observations
@@ -160,13 +174,13 @@ def create_app() -> Flask:
             competitor_override = live_result.observations
             market_mode = live_result.status
         else:
-            competitor_override = list((product or {}).get("competitors", []))
-            market_override_applied = False
-            market_mode = "sample"
-            market_provider = "Quest catalog samples"
+            competitor_override = []
+            market_override_applied = True
+            market_mode = "amazon_lookup_disabled"
+            market_provider = "Amazon"
             market_message = (
-                "Vercel deployment is using stored competitor samples for catalog-wide runs. "
-                "Live 22-SKU sweeps and file-based auto-publish are not reliable inside a serverless request."
+                "Amazon lookup is disabled for this serverless catalog run. "
+                "No fallback competitor data was used."
             )
 
         result = agent.analyze(
@@ -193,15 +207,16 @@ def create_app() -> Flask:
 
             if route == "Auto approve" and isinstance(recommended_price, (int, float)):
                 if persistence_enabled():
-                    publish = apply_price_update(
-                        sku=result["product"]["sku"],
-                        new_price=float(recommended_price),
-                        decision="auto_approve",
-                        actor="Quest Pricing Agent",
-                        note="Low-risk recommendation auto-applied.",
-                        source_route=route,
-                        risk=risk,
-                    )
+                    with catalog_lock:
+                        publish = apply_price_update(
+                            sku=result["product"]["sku"],
+                            new_price=float(recommended_price),
+                            decision="auto_approve",
+                            actor="Quest Pricing Agent",
+                            note="Low-risk recommendation auto-applied.",
+                            source_route=route,
+                            risk=risk,
+                        )
                     result["product"] = publish["product"]
                     result["publish"] = {
                         "status": "auto_applied",
@@ -212,7 +227,7 @@ def create_app() -> Flask:
                 else:
                     result["publish"] = {
                         "status": "auto_applied",
-                        "message": "Low-risk recommendation was auto-approved in preview mode. Vercel deployment cannot persist catalog file updates.",
+                        "message": "Low-risk recommendation was auto-approved in preview mode. Catalog file persistence is disabled for this demo.",
                         "previous_price": calc.get("current_price"),
                         "updated_price": float(recommended_price),
                     }
@@ -223,7 +238,8 @@ def create_app() -> Flask:
                     "allowed_actions": ["approve", "reject", "modify"],
                 }
 
-            latest_analysis_by_sku[result["product"]["sku"]] = summarize_analysis_for_catalog(result)
+            with catalog_lock:
+                latest_analysis_by_sku[result["product"]["sku"]] = summarize_analysis_for_catalog(result)
 
         return result
 
@@ -291,6 +307,7 @@ def create_app() -> Flask:
                 else None
             ),
             stock_override=stock_override,
+            include_competitor_details=None,
         )
         status = 404 if result.get("product") is None else 200
         return jsonify(result), status
@@ -301,8 +318,10 @@ def create_app() -> Flask:
         strategy = str(payload.get("strategy", "balanced")).strip().lower()
         overrides = payload.get("overrides") or {}
 
-        results = [
-            build_analysis_result(
+        products = list(catalog_data.get("products", []))
+
+        def analyze_product(product: dict[str, Any]) -> dict[str, Any]:
+            return build_analysis_result(
                 sku=product.get("sku", ""),
                 strategy=str((overrides.get(product.get("sku", "")) or {}).get("strategy", strategy)).strip().lower(),
                 demand_units=(
@@ -315,9 +334,15 @@ def create_app() -> Flask:
                     if str((overrides.get(product.get("sku", "")) or {}).get("stock_override", "")).strip() not in {"", "None"}
                     else None
                 ),
+                include_competitor_details=False,
             )
-            for product in catalog_data.get("products", [])
-        ]
+
+        max_workers = min(catalog_analysis_workers(), len(products)) if products else 1
+        if max_workers <= 1:
+            results = [analyze_product(product) for product in products]
+        else:
+            with ThreadPoolExecutor(max_workers=max_workers) as executor:
+                results = list(executor.map(analyze_product, products))
 
         summary = {
             "total": len(results),
@@ -371,7 +396,7 @@ def create_app() -> Flask:
                     "message": (
                         "Price change was rejected. Current Quest price was left unchanged."
                         if persistence_enabled()
-                        else "Price change was rejected in preview mode. Vercel deployment does not persist local file updates."
+                        else "Price change was rejected in preview mode. Catalog file persistence is disabled for this demo."
                     ),
                     "product": product,
                 }

@@ -1,20 +1,10 @@
 # American Industrial Safety Product Flask + React Pricing Agent
 
-This project is a Flask backend plus React frontend for the American Industrial Safety Product AI
-pricing and human approval workflow.
+This project is a Flask backend plus React frontend for the American Industrial
+Safety Product AI pricing and human approval workflow.
 
-The user can enter any Quest SKU, choose a demand signal, select a pricing
-strategy, optionally override stock, and preview:
-
-- Recommended USD price.
-- Market competitor check.
-- Demand and inventory impact.
-- Margin guardrail.
-- Confidence score.
-- Risk level.
-- Approval route.
-- Frontend publish requirements.
-- Exact agent basis and formula.
+The app analyzes the Quest catalog, checks Amazon-only competitor prices, and
+keeps the existing recommendation, approval, and publishing workflow intact.
 
 ## Agent Used
 
@@ -40,10 +30,11 @@ docs/agent-calculation.md
 Install Python 3.11 or newer if it is not already installed.
 
 ```powershell
-cd "C:\Users\Ashwanth Bakkanna\Desktop\Quest"
+cd "C:\Users\chait\Downloads\Quest 1\Quest"
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
+python -m playwright install chromium
 python app.py
 ```
 
@@ -71,15 +62,9 @@ Routes:
 /analyzer
 /catalog
 /competitor
-/agents
-/backend
-/workflow
 ```
 
 ## Test
-
-The structural project test uses Node because Python is not available in the
-current Codex shell.
 
 ```powershell
 npm test
@@ -88,20 +73,22 @@ npm test
 ## Project Structure
 
 ```text
-app.py                  Flask backend and API routes
-pricing_agent.py        Pricing agent and calculation logic
-data/catalog.json       Quest SKU sample data and market observations
-index.html              Dashboard page
-analyzer.html           SKU analyzer page
-catalog.html            Product-only catalog page
-competitor.html         Competitor price page
-app.js                  Shared React frontend logic
-styles.css              Simplified professional responsive UI
-docs/workflow.md        Full workflow document
-docs/agent-calculation.md
-requirements.txt        Flask dependency
-tests/check-project.js  Structural checks
-assets/workflow-reference.png
+app.py                         Flask backend and API routes
+pricing_agent.py               Pricing agent and calculation logic
+market_data.py                 Amazon market-data adapter
+services/amazon_scraper.py     Playwright Amazon discovery service
+data/catalog.json              Quest SKU sample data
+index.html                     Dashboard page
+analyzer.html                  Catalog-wide analyzer page
+catalog.html                   Product-only catalog page
+competitor.html                Competitor price page
+app.js                         Shared React frontend logic
+styles.css                     Professional responsive UI
+docs/workflow.md               Workflow document
+docs/agent-calculation.md      Pricing formula document
+requirements.txt               Flask, dotenv, gunicorn, Playwright dependencies
+tests/check-project.js         Structural checks
+assets/workflow-reference.png  Reference workflow image
 ```
 
 ## API
@@ -110,6 +97,8 @@ assets/workflow-reference.png
 GET  /api/health
 GET  /api/catalog
 POST /api/analyze
+POST /api/analyze-catalog
+POST /api/price-action
 ```
 
 Example request:
@@ -117,61 +106,62 @@ Example request:
 ```json
 {
   "sku": "PR501M",
-  "demand": "high",
   "strategy": "protect_margin",
-  "stock_override": 7,
-  "use_live_market": true
+  "stock_override": 7
 }
 ```
 
-## Live Competitor Prices
+## Amazon-Only Competitor Prices
 
-The project now supports live competitor-price lookup from the backend.
+Competitor discovery now uses Amazon as the only market source.
 
-Live provider included:
+Flow:
+
+1. Search Amazon for the Quest catalog SKU using SKU, MPN, brand, title, package
+   quantity, and UOM relevance.
+2. If the exact Quest product is not found on Amazon, return `Amazon Product Not
+   Found` and do not create fallback competitors.
+3. If the Quest product is found, discover competing Amazon products from Amazon
+   search results and related product areas.
+4. Normalize competitor prices to the Quest product UOM before the existing
+   pricing engine calculates recommendations.
+
+Local Amazon lookup settings live in `.env`:
 
 ```text
-SerpAPI Google Shopping
+QUEST_MARKET_DATA_MODE=sandbox
+QUEST_DEMO_PREVIEW_MODE=true
+QUEST_AMAZON_SANDBOX_FILE=data/amazon_sandbox_market.json
+QUEST_AMAZON_BASE_URL=https://www.amazon.com
+QUEST_AMAZON_HEADLESS=true
+QUEST_AMAZON_TIMEOUT_MS=8000
+QUEST_AMAZON_MAX_PAGES=1
+QUEST_AMAZON_MAX_COMPETITORS=12
+QUEST_AMAZON_REQUEST_DELAY_SECONDS=0.4
+QUEST_AMAZON_RETRY_LIMIT=1
+QUEST_AMAZON_ENRICH_COMPETITOR_DETAILS=false
+QUEST_AMAZON_RESPECT_ROBOTS=true
+QUEST_CATALOG_ANALYSIS_WORKERS=2
 ```
 
-Why this route:
+The service uses conservative pacing, retry limits, timeout handling, pagination,
+and robots policy checks. It does not bypass authentication, CAPTCHA, or access
+controls.
 
-- It avoids direct scraping of Amazon, Grainger, Zoro, and other pages.
-- It can search Google Shopping using SKU, MPN, brand, and product title.
-- It returns structured seller/source, title, price, and product links.
+Catalog-wide runs use two bounded workers by default and skip per-competitor
+detail-page enrichment so the analyzer can handle the 40-product sample catalog
+without sitting in a long sequential scrape.
 
-Add your API key in the project `.env` file:
+For demos, `data/amazon_sandbox_market.json` is the deterministic Amazon-only
+snapshot used by the repricer. Each catalog SKU has a Quest Amazon listing record
+and 12 Amazon competitor records with ASIN, Amazon URL, seller, price,
+availability, and package fields.
 
-```text
-SERPAPI_API_KEY=your_serpapi_key_here
-SERPAPI_LOCATION=United States
-```
-
-Then run:
-
-```powershell
-python app.py
-```
-
-Then open `/analyzer`, check `Fetch live competitor prices`, and run the SKU.
-
-If the key is missing or the API returns too few usable prices, the backend shows
-`Sample market fallback` and uses `data/catalog.json` so the recommendation still
-works.
-
-Live rows are not all treated as valid competitors. Safety products can be sold
-as each, pair, box, case, different size, different color, or different rating.
-The backend now:
-
-- Extracts product title, image, seller/source, link, and offer SKU/MPN when visible.
-- Detects package quantity such as pair, box, pack, or case.
-- Normalizes price to the Quest product UOM before comparison.
-- Uses only comparable offers in the recommendation.
-- Shows excluded live offers with the reason they were not used.
+`QUEST_DEMO_PREVIEW_MODE=true` prevents demo runs from rewriting catalog and
+audit files while preserving the same approval workflow on screen.
 
 ## Production Note
 
-The catalog and competitor rows are sample market-intelligence data based on
-Quest Safety public product page examples. Before production use, connect the
-backend to authenticated Quest ERP, PIM, ecommerce, inventory, account pricing,
-and approved competitor data feeds.
+The product catalog is still a local sample dataset. Before production use,
+connect the Quest catalog, inventory, account pricing, approvals, audit trail,
+and publishing steps to authenticated internal systems.

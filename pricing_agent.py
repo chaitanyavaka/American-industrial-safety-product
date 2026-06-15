@@ -37,9 +37,9 @@ class AgentInputs:
     market_override_applied: bool = False
     excluded_competitors: list[dict[str, Any]] | None = None
     live_candidate_count: int = 0
-    market_mode: str = "sample"
-    market_provider: str = "sample"
-    market_message: str = "Using sample competitor data."
+    market_mode: str = "amazon_requested"
+    market_provider: str = "Amazon"
+    market_message: str = "Amazon competitor lookup is running."
 
 
 class QuestPricingAgent:
@@ -99,12 +99,12 @@ class QuestPricingAgent:
         demand = self._resolve_demand_band(inputs, product)
         strategy = inputs.strategy if inputs.strategy in STRATEGY_FACTORS else "balanced"
         stock = int(inputs.stock_override if inputs.stock_override is not None else product.get("stock", 0))
-        pricing_source = "live" if inputs.market_override_applied else "sample"
         competitors = self._display_competitors(
             product,
             inputs.competitor_override if inputs.market_override_applied else product.get("competitors", []),
-            pricing_source,
+            "live" if inputs.market_override_applied else "sample",
         )
+        pricing_source = "live" if competitors and inputs.market_override_applied else "none" if inputs.market_override_applied else "sample"
 
         market = self._market_metrics(competitors)
         current_price = float(product["current_price"])
@@ -310,7 +310,7 @@ class QuestPricingAgent:
             },
             "preview_requirements": [
                 "Add SKU, MPN, brand, category, UOM, current price, cost, inventory, and source URL.",
-                "Collect competitor prices from approved sources.",
+                "Collect competitor prices from Amazon.",
                 "Validate unit of measure before generating a price recommendation.",
             ],
             "reasoning": [
@@ -447,7 +447,9 @@ class QuestPricingAgent:
     @staticmethod
     def _risk_route(confidence: int, price_change_pct: float, policy_flags: list[str]) -> tuple[str, str]:
         movement = abs(price_change_pct)
-        if movement <= AUTO_APPROVE_MAX_CHANGE:
+        if policy_flags or confidence < 65:
+            return "high", "Exception review"
+        if confidence >= 85 and movement <= AUTO_APPROVE_MAX_CHANGE:
             return "low", "Auto approve"
         if movement <= MEDIUM_RISK_MAX_CHANGE:
             return "medium", "Bulk review"

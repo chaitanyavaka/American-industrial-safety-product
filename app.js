@@ -374,7 +374,50 @@ function AutoAppliedQueue({ items }) {
   );
 }
 
+function resultSku(result) {
+  return result.product?.sku || result.input?.sku;
+}
+
+function reviewedResult(result, data, action) {
+  const nextCalculation = { ...(result.calculation || {}) };
+  if (action !== "reject" && typeof data.updated_price === "number") {
+    nextCalculation.current_price = data.updated_price;
+  }
+
+  return {
+    ...result,
+    product: data.product || result.product,
+    calculation: nextCalculation,
+    publish:
+      action === "reject"
+        ? {
+            status: "rejected",
+            message: data.message,
+          }
+        : {
+            status: "applied",
+            message: data.message,
+            previous_price: data.previous_price,
+            updated_price: data.updated_price,
+          },
+  };
+}
+
+function payloadWithReviewResults(currentPayload, nextResults) {
+  return {
+    ...currentPayload,
+    results: nextResults,
+    summary: {
+      ...(currentPayload.summary || {}),
+      pending_review: nextResults.filter((item) => item.publish?.status === "pending_review").length,
+    },
+  };
+}
+
 function BulkReviewQueue({ items, reloadCatalog, onUpdate, currentPayload }) {
+  const [savingAction, setSavingAction] = React.useState("");
+  const [error, setError] = React.useState("");
+
   if (!items.length) {
     return h(
       "section",
@@ -384,59 +427,68 @@ function BulkReviewQueue({ items, reloadCatalog, onUpdate, currentPayload }) {
     );
   }
 
+  async function submitReviewAction(item, action) {
+    const sku = resultSku(item);
+    const payload = {
+      sku,
+      action,
+      route: item.calculation?.route,
+      risk: item.calculation?.risk,
+      note: action === "approve" ? "Medium-risk review approved." : "Medium-risk review rejected.",
+    };
+    if (action === "approve") payload.price = item.calculation?.recommended_price;
+
+    const response = await fetch("/api/price-action", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(data.error || `Review action failed for ${sku}`);
+    }
+    return data;
+  }
+
   async function runBulkAction(action) {
+    setSavingAction(`bulk-${action}`);
+    setError("");
     const nextResults = [...currentPayload.results];
 
-    for (const item of items) {
-      const sku = item.product?.sku || item.input?.sku;
-      const price = item.calculation?.recommended_price;
-      const response = await fetch("/api/price-action", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          sku,
-          action,
-          route: item.calculation?.route,
-          risk: item.calculation?.risk,
-          note: action === "approve" ? "Bulk review approved." : "Bulk review rejected.",
-          price,
-        }),
-      });
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.error || `Bulk action failed for ${sku}`);
+    try {
+      for (const item of items) {
+        const sku = resultSku(item);
+        const data = await submitReviewAction(item, action);
+        const index = nextResults.findIndex((result) => resultSku(result) === sku);
+        if (index >= 0) {
+          nextResults[index] = reviewedResult(nextResults[index], data, action);
+        }
       }
 
-      const index = nextResults.findIndex((result) => (result.product?.sku || result.input?.sku) === sku);
-      if (index >= 0) {
-        nextResults[index] = {
-          ...nextResults[index],
-          product: data.product || nextResults[index].product,
-          publish:
-            action === "approve"
-              ? {
-                  status: "applied",
-                  message: data.message,
-                  previous_price: data.previous_price,
-                  updated_price: data.updated_price,
-                }
-              : {
-                  status: "rejected",
-                  message: data.message,
-                },
-        };
-      }
+      await reloadCatalog();
+      onUpdate(payloadWithReviewResults(currentPayload, nextResults));
+    } catch (err) {
+      setError(err.message || "Could not complete bulk review action.");
+    } finally {
+      setSavingAction("");
     }
+  }
 
-    await reloadCatalog();
-    onUpdate({
-      ...currentPayload,
-      results: nextResults,
-      summary: {
-        ...currentPayload.summary,
-        pending_review: nextResults.filter((item) => item.publish?.status === "pending_review").length,
-      },
-    });
+  async function runSingleAction(item, action) {
+    const sku = resultSku(item);
+    setSavingAction(`${sku}-${action}`);
+    setError("");
+
+    try {
+      const data = await submitReviewAction(item, action);
+      const nextResults = currentPayload.results.map((result) => (resultSku(result) === sku ? reviewedResult(result, data, action) : result));
+      await reloadCatalog();
+      onUpdate(payloadWithReviewResults(currentPayload, nextResults));
+    } catch (err) {
+      setError(err.message || `Could not complete review action for ${sku}.`);
+    } finally {
+      setSavingAction("");
+    }
   }
 
   return h(
@@ -447,17 +499,26 @@ function BulkReviewQueue({ items, reloadCatalog, onUpdate, currentPayload }) {
     h(
       "div",
       { className: "approval-actions bulk-actions" },
-      h("button", { type: "button", className: "primary-button compact", onClick: () => runBulkAction("approve") }, "Approve all medium-risk"),
-      h("button", { type: "button", className: "ghost-button", onClick: () => runBulkAction("reject") }, "Reject all medium-risk")
+      h(
+        "button",
+        { type: "button", className: "primary-button compact", disabled: Boolean(savingAction), onClick: () => runBulkAction("approve") },
+        savingAction === "bulk-approve" ? "Saving..." : "Approve all medium-risk"
+      ),
+      h(
+        "button",
+        { type: "button", className: "ghost-button", disabled: Boolean(savingAction), onClick: () => runBulkAction("reject") },
+        savingAction === "bulk-reject" ? "Saving..." : "Reject all medium-risk"
+      )
     ),
     h(
       "div",
       { className: "catalog-list" },
-      items.map((item) =>
-        h(
+      items.map((item) => {
+        const sku = resultSku(item);
+        return h(
           "div",
-          { className: "catalog-row", key: item.product?.sku || item.input?.sku },
-          h("span", null, item.product?.sku || item.input?.sku),
+          { className: "catalog-row", key: sku },
+          h("span", null, sku),
           h("strong", null, item.product?.product || "Unknown product"),
           h(
             "small",
@@ -468,10 +529,24 @@ function BulkReviewQueue({ items, reloadCatalog, onUpdate, currentPayload }) {
               `Change ${formatPercent(item.calculation?.price_change_pct, true)}`,
             ].join(" | ")
           ),
-          h("b", null, "Bulk review")
-        )
-      )
-    )
+          h(
+            "div",
+            { className: "approval-actions row-actions" },
+            h(
+              "button",
+              { type: "button", className: "primary-button compact", disabled: Boolean(savingAction), onClick: () => runSingleAction(item, "approve") },
+              savingAction === `${sku}-approve` ? "Saving..." : "Accept"
+            ),
+            h(
+              "button",
+              { type: "button", className: "ghost-button", disabled: Boolean(savingAction), onClick: () => runSingleAction(item, "reject") },
+              savingAction === `${sku}-reject` ? "Saving..." : "Reject"
+            )
+          )
+        );
+      })
+    ),
+    error ? h("p", { className: "error-note" }, error) : null
   );
 }
 
@@ -486,14 +561,8 @@ function ExceptionReviewQueue({ items, reloadCatalog, onUpdate, currentPayload }
   }
 
   function updateItem(updatedSku, patch) {
-    const nextResults = currentPayload.results.map((item) =>
-      (item.product?.sku || item.input?.sku) === updatedSku ? { ...item, ...patch } : item
-    );
-    const nextSummary = {
-      ...currentPayload.summary,
-      pending_review: nextResults.filter((item) => item.publish?.status === "pending_review").length,
-    };
-    onUpdate({ ...currentPayload, results: nextResults, summary: nextSummary });
+    const nextResults = currentPayload.results.map((item) => (resultSku(item) === updatedSku ? { ...item, ...patch } : item));
+    onUpdate(payloadWithReviewResults(currentPayload, nextResults));
   }
 
   return h(
@@ -506,10 +575,10 @@ function ExceptionReviewQueue({ items, reloadCatalog, onUpdate, currentPayload }
       { className: "review-grid" },
       items.map((item) =>
         h(ResultCard, {
-          key: item.product?.sku || item.input?.sku,
+          key: resultSku(item),
           result: item,
           reloadCatalog,
-          onLocalUpdate: (patch) => updateItem(item.product?.sku || item.input?.sku, patch),
+          onLocalUpdate: (patch) => updateItem(resultSku(item), patch),
         })
       )
     )
@@ -532,7 +601,6 @@ function ResultCard({ result, reloadCatalog, onLocalUpdate }) {
       h(Metric, { label: "Change", value: formatPercent(calc.price_change_pct, true) }),
       h(Metric, { label: "Route", value: calc.route })
     ),
-    h(MarketStatus, { marketData: result.market_data }),
     h(PublishPanel, { result, reloadCatalog, onResultUpdated: onLocalUpdate }),
     h(DetailList, { title: "Agent reasoning", items: result.reasoning || [] })
   );
@@ -589,9 +657,14 @@ function PublishPanel({ result, reloadCatalog, onResultUpdated }) {
         action === "reject"
           ? { status: "rejected", message: data.message }
           : { status: "applied", message: data.message, previous_price: data.previous_price, updated_price: data.updated_price };
+      const nextCalculation = { ...calc };
+      if (action !== "reject" && typeof data.updated_price === "number") {
+        nextCalculation.current_price = data.updated_price;
+      }
 
       onResultUpdated({
         product: data.product || result.product,
+        calculation: nextCalculation,
         publish: nextPublish,
       });
       setMessage(data.message);
@@ -769,17 +842,6 @@ function CompetitorProductCard({ product }) {
           { className: "catalog-competitors empty" },
           h("span", null, "Run pricing agent to show competitor prices for this SKU.")
         )
-  );
-}
-
-function MarketStatus({ marketData }) {
-  if (!marketData) return null;
-  const usedLive = marketData.pricing_source === "live";
-  return h(
-    "div",
-    { className: `market-status ${usedLive ? "live" : "fallback"}` },
-    h("strong", null, usedLive ? "Live market data used" : "No competitor found"),
-    h("span", null, `${marketData.provider}: ${marketData.message} Live comparable found: ${marketData.live_count || 0}; excluded: ${marketData.excluded_count || 0}; pricing rows used: ${marketData.pricing_count || 0}.`)
   );
 }
 

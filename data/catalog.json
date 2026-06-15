@@ -3,13 +3,7 @@
   "sources": [
     "Quest Safety public catalog pages",
     "Quest Safety ecommerce and account price context",
-    "Amazon",
-    "Grainger",
-    "Zoro",
-    "Fastenal",
-    "Uline",
-    "Regional distributors",
-    "Manufacturer feeds"
+    "Amazon"
   ],
   "products": [
     {
@@ -33,27 +27,6 @@
           "stock": "In stock",
           "freshness_hours": 8,
           "match_score": 0.93
-        },
-        {
-          "source": "Grainger",
-          "price": 196.2,
-          "stock": "In stock",
-          "freshness_hours": 18,
-          "match_score": 0.91
-        },
-        {
-          "source": "Zoro",
-          "price": 183.1,
-          "stock": "Limited",
-          "freshness_hours": 12,
-          "match_score": 0.9
-        },
-        {
-          "source": "Fastenal",
-          "price": 190.6,
-          "stock": "In stock",
-          "freshness_hours": 26,
-          "match_score": 0.88
         }
       ]
     },
@@ -64,7 +37,7 @@
       "category": "Disinfectants",
       "brand": "Zep",
       "uom": "EA",
-      "current_price": 22.99,
+      "current_price": 7.43,
       "cost": 5.2,
       "stock": 318,
       "base_demand": "rising",
@@ -78,27 +51,6 @@
           "stock": "In stock",
           "freshness_hours": 9,
           "match_score": 0.9
-        },
-        {
-          "source": "Grainger",
-          "price": 10.12,
-          "stock": "In stock",
-          "freshness_hours": 17,
-          "match_score": 0.88
-        },
-        {
-          "source": "Zoro",
-          "price": 8.84,
-          "stock": "In stock",
-          "freshness_hours": 13,
-          "match_score": 0.92
-        },
-        {
-          "source": "Uline",
-          "price": 8.75,
-          "stock": "In stock",
-          "freshness_hours": 22,
-          "match_score": 0.86
         }
       ]
     },
@@ -109,7 +61,7 @@
       "category": "Calibration Gas",
       "brand": "Gasco",
       "uom": "EA",
-      "current_price": 96.0,
+      "current_price": 200.0,
       "cost": 66.4,
       "stock": 64,
       "base_demand": "high",
@@ -123,27 +75,6 @@
           "stock": "Limited",
           "freshness_hours": 11,
           "match_score": 0.84
-        },
-        {
-          "source": "Grainger",
-          "price": 102.2,
-          "stock": "In stock",
-          "freshness_hours": 20,
-          "match_score": 0.87
-        },
-        {
-          "source": "Zoro",
-          "price": 95.7,
-          "stock": "In stock",
-          "freshness_hours": 6,
-          "match_score": 0.9
-        },
-        {
-          "source": "Regional distributor",
-          "price": 94.3,
-          "stock": "In stock",
-          "freshness_hours": 30,
-          "match_score": 0.76
         }
       ]
     },
@@ -168,27 +99,6 @@
           "stock": "Limited",
           "freshness_hours": 16,
           "match_score": 0.8
-        },
-        {
-          "source": "Grainger",
-          "price": 762.0,
-          "stock": "In stock",
-          "freshness_hours": 24,
-          "match_score": 0.83
-        },
-        {
-          "source": "Zoro",
-          "price": 714.8,
-          "stock": "Limited",
-          "freshness_hours": 10,
-          "match_score": 0.84
-        },
-        {
-          "source": "Manufacturer feed",
-          "price": 721.5,
-          "stock": "Constrained",
-          "freshness_hours": 4,
-          "match_score": 0.95
         }
       ]
     },
@@ -213,27 +123,6 @@
           "stock": "In stock",
           "freshness_hours": 14,
           "match_score": 0.82
-        },
-        {
-          "source": "Grainger",
-          "price": 182.5,
-          "stock": "In stock",
-          "freshness_hours": 18,
-          "match_score": 0.85
-        },
-        {
-          "source": "Zoro",
-          "price": 169.7,
-          "stock": "In stock",
-          "freshness_hours": 7,
-          "match_score": 0.89
-        },
-        {
-          "source": "Fastenal",
-          "price": 174.2,
-          "stock": "In stock",
-          "freshness_hours": 25,
-          "match_score": 0.8
         }
       ]
     },
@@ -244,7 +133,7 @@
       "category": "Powered Air Purifying Respirators",
       "brand": "NORTH",
       "uom": "EA",
-      "current_price": 549.85,
+      "current_price": 563.33,
       "cost": 422.5,
       "stock": 7,
       "base_demand": "high",
@@ -258,27 +147,6 @@
           "stock": "Limited",
           "freshness_hours": 20,
           "match_score": 0.76
-        },
-        {
-          "source": "Grainger",
-          "price": 622.1,
-          "stock": "In stock",
-          "freshness_hours": 19,
-          "match_score": 0.78
-        },
-        {
-          "source": "Zoro",
-          "price": 573.4,
-          "stock": "Limited",
-          "freshness_hours": 5,
-          "match_score": 0.84
-        },
-        {
-          "source": "Manufacturer feed",
-          "price": 589.0,
-          "stock": "Constrained",
-          "freshness_hours": 4,
-          "match_score": 0.92
         }
       ]
     },
@@ -303,27 +171,6 @@
           "stock": "Limited",
           "freshness_hours": 30,
           "match_score": 0.72
-        },
-        {
-          "source": "Grainger",
-          "price": 1005.0,
-          "stock": "In stock",
-          "freshness_hours": 28,
-          "match_score": 0.8
-        },
-        {
-          "source": "Zoro",
-          "price": 947.8,
-          "stock": "Limited",
-          "freshness_hours": 12,
-          "match_score": 0.83
-        },
-        {
-          "source": "Regional distributor",
-          "price": 930.1,
-          "stock": "Unknown",
-          "freshness_hours": 40,
-          "match_score": 0.66
         }
       ]
     },
@@ -348,27 +195,6 @@
           "stock": "In stock",
           "freshness_hours": 12,
           "match_score": 0.86
-        },
-        {
-          "source": "Grainger",
-          "price": 10.6,
-          "stock": "In stock",
-          "freshness_hours": 22,
-          "match_score": 0.8
-        },
-        {
-          "source": "Zoro",
-          "price": 9.45,
-          "stock": "In stock",
-          "freshness_hours": 8,
-          "match_score": 0.88
-        },
-        {
-          "source": "Regional distributor",
-          "price": 9.25,
-          "stock": "In stock",
-          "freshness_hours": 16,
-          "match_score": 0.78
         }
       ]
     },
@@ -393,27 +219,6 @@
           "stock": "In stock",
           "freshness_hours": 8,
           "match_score": 0.87
-        },
-        {
-          "source": "Grainger",
-          "price": 16.4,
-          "stock": "In stock",
-          "freshness_hours": 16,
-          "match_score": 0.89
-        },
-        {
-          "source": "Zoro",
-          "price": 14.95,
-          "stock": "In stock",
-          "freshness_hours": 11,
-          "match_score": 0.86
-        },
-        {
-          "source": "Fastenal",
-          "price": 15.7,
-          "stock": "In stock",
-          "freshness_hours": 19,
-          "match_score": 0.84
         }
       ]
     },
@@ -438,27 +243,6 @@
           "stock": "In stock",
           "freshness_hours": 10,
           "match_score": 0.88
-        },
-        {
-          "source": "Grainger",
-          "price": 14.2,
-          "stock": "In stock",
-          "freshness_hours": 18,
-          "match_score": 0.86
-        },
-        {
-          "source": "Zoro",
-          "price": 13.1,
-          "stock": "In stock",
-          "freshness_hours": 12,
-          "match_score": 0.87
-        },
-        {
-          "source": "Uline",
-          "price": 13.9,
-          "stock": "In stock",
-          "freshness_hours": 21,
-          "match_score": 0.82
         }
       ]
     },
@@ -483,27 +267,6 @@
           "stock": "In stock",
           "freshness_hours": 7,
           "match_score": 0.92
-        },
-        {
-          "source": "Grainger",
-          "price": 31.4,
-          "stock": "In stock",
-          "freshness_hours": 14,
-          "match_score": 0.9
-        },
-        {
-          "source": "Zoro",
-          "price": 30.1,
-          "stock": "In stock",
-          "freshness_hours": 10,
-          "match_score": 0.91
-        },
-        {
-          "source": "Fastenal",
-          "price": 30.9,
-          "stock": "In stock",
-          "freshness_hours": 20,
-          "match_score": 0.86
         }
       ]
     },
@@ -528,27 +291,6 @@
           "stock": "Limited",
           "freshness_hours": 9,
           "match_score": 0.84
-        },
-        {
-          "source": "Grainger",
-          "price": 548.0,
-          "stock": "In stock",
-          "freshness_hours": 18,
-          "match_score": 0.88
-        },
-        {
-          "source": "Zoro",
-          "price": 534.5,
-          "stock": "In stock",
-          "freshness_hours": 13,
-          "match_score": 0.86
-        },
-        {
-          "source": "Manufacturer feed",
-          "price": 541.2,
-          "stock": "In stock",
-          "freshness_hours": 6,
-          "match_score": 0.93
         }
       ]
     },
@@ -573,27 +315,6 @@
           "stock": "In stock",
           "freshness_hours": 6,
           "match_score": 0.9
-        },
-        {
-          "source": "Grainger",
-          "price": 24.9,
-          "stock": "In stock",
-          "freshness_hours": 12,
-          "match_score": 0.89
-        },
-        {
-          "source": "Zoro",
-          "price": 23.95,
-          "stock": "In stock",
-          "freshness_hours": 11,
-          "match_score": 0.88
-        },
-        {
-          "source": "Fastenal",
-          "price": 24.3,
-          "stock": "In stock",
-          "freshness_hours": 22,
-          "match_score": 0.84
         }
       ]
     },
@@ -618,27 +339,6 @@
           "stock": "In stock",
           "freshness_hours": 8,
           "match_score": 0.87
-        },
-        {
-          "source": "Grainger",
-          "price": 13.1,
-          "stock": "In stock",
-          "freshness_hours": 15,
-          "match_score": 0.86
-        },
-        {
-          "source": "Zoro",
-          "price": 12.05,
-          "stock": "In stock",
-          "freshness_hours": 10,
-          "match_score": 0.88
-        },
-        {
-          "source": "Uline",
-          "price": 12.8,
-          "stock": "In stock",
-          "freshness_hours": 24,
-          "match_score": 0.81
         }
       ]
     },
@@ -663,27 +363,6 @@
           "stock": "In stock",
           "freshness_hours": 11,
           "match_score": 0.85
-        },
-        {
-          "source": "Grainger",
-          "price": 174.5,
-          "stock": "In stock",
-          "freshness_hours": 19,
-          "match_score": 0.87
-        },
-        {
-          "source": "Zoro",
-          "price": 166.8,
-          "stock": "In stock",
-          "freshness_hours": 12,
-          "match_score": 0.86
-        },
-        {
-          "source": "Uline",
-          "price": 171.2,
-          "stock": "Limited",
-          "freshness_hours": 27,
-          "match_score": 0.8
         }
       ]
     },
@@ -708,27 +387,6 @@
           "stock": "Limited",
           "freshness_hours": 12,
           "match_score": 0.82
-        },
-        {
-          "source": "Grainger",
-          "price": 315.0,
-          "stock": "In stock",
-          "freshness_hours": 18,
-          "match_score": 0.86
-        },
-        {
-          "source": "Zoro",
-          "price": 304.2,
-          "stock": "In stock",
-          "freshness_hours": 10,
-          "match_score": 0.84
-        },
-        {
-          "source": "Fastenal",
-          "price": 309.8,
-          "stock": "Limited",
-          "freshness_hours": 20,
-          "match_score": 0.8
         }
       ]
     },
@@ -753,27 +411,6 @@
           "stock": "In stock",
           "freshness_hours": 9,
           "match_score": 0.91
-        },
-        {
-          "source": "Grainger",
-          "price": 33.6,
-          "stock": "In stock",
-          "freshness_hours": 16,
-          "match_score": 0.89
-        },
-        {
-          "source": "Zoro",
-          "price": 32.8,
-          "stock": "In stock",
-          "freshness_hours": 12,
-          "match_score": 0.9
-        },
-        {
-          "source": "Fastenal",
-          "price": 33.1,
-          "stock": "In stock",
-          "freshness_hours": 19,
-          "match_score": 0.84
         }
       ]
     },
@@ -798,27 +435,6 @@
           "stock": "In stock",
           "freshness_hours": 7,
           "match_score": 0.88
-        },
-        {
-          "source": "Grainger",
-          "price": 5.6,
-          "stock": "In stock",
-          "freshness_hours": 15,
-          "match_score": 0.85
-        },
-        {
-          "source": "Zoro",
-          "price": 5.1,
-          "stock": "In stock",
-          "freshness_hours": 10,
-          "match_score": 0.87
-        },
-        {
-          "source": "Uline",
-          "price": 5.45,
-          "stock": "In stock",
-          "freshness_hours": 24,
-          "match_score": 0.81
         }
       ]
     },
@@ -843,27 +459,6 @@
           "stock": "In stock",
           "freshness_hours": 6,
           "match_score": 0.86
-        },
-        {
-          "source": "Grainger",
-          "price": 7.8,
-          "stock": "In stock",
-          "freshness_hours": 13,
-          "match_score": 0.84
-        },
-        {
-          "source": "Zoro",
-          "price": 7.2,
-          "stock": "In stock",
-          "freshness_hours": 11,
-          "match_score": 0.85
-        },
-        {
-          "source": "Fastenal",
-          "price": 7.55,
-          "stock": "In stock",
-          "freshness_hours": 22,
-          "match_score": 0.8
         }
       ]
     },
@@ -888,27 +483,6 @@
           "stock": "In stock",
           "freshness_hours": 12,
           "match_score": 0.84
-        },
-        {
-          "source": "Grainger",
-          "price": 81.9,
-          "stock": "In stock",
-          "freshness_hours": 18,
-          "match_score": 0.88
-        },
-        {
-          "source": "Zoro",
-          "price": 78.4,
-          "stock": "In stock",
-          "freshness_hours": 10,
-          "match_score": 0.86
-        },
-        {
-          "source": "Uline",
-          "price": 80.1,
-          "stock": "In stock",
-          "freshness_hours": 26,
-          "match_score": 0.82
         }
       ]
     },
@@ -933,27 +507,6 @@
           "stock": "Limited",
           "freshness_hours": 10,
           "match_score": 0.83
-        },
-        {
-          "source": "Grainger",
-          "price": 201.8,
-          "stock": "In stock",
-          "freshness_hours": 17,
-          "match_score": 0.86
-        },
-        {
-          "source": "Zoro",
-          "price": 196.2,
-          "stock": "In stock",
-          "freshness_hours": 12,
-          "match_score": 0.85
-        },
-        {
-          "source": "Manufacturer feed",
-          "price": 198.5,
-          "stock": "In stock",
-          "freshness_hours": 8,
-          "match_score": 0.9
         }
       ]
     },
@@ -964,7 +517,7 @@
       "category": "Spill Response",
       "brand": "ULINE",
       "uom": "EA",
-      "current_price": 89.9,
+      "current_price": 84.66,
       "cost": 61.8,
       "stock": 52,
       "base_demand": "stable",
@@ -978,27 +531,438 @@
           "stock": "In stock",
           "freshness_hours": 11,
           "match_score": 0.8
-        },
+        }
+      ]
+    },
+    {
+      "sku": "SHOWA-377L",
+      "mpn": "377L",
+      "product": "SHOWA 377 Nitrile Chemical Resistant Gloves, Large",
+      "category": "Hand Protection",
+      "brand": "SHOWA",
+      "uom": "PR",
+      "current_price": 7.85,
+      "cost": 4.65,
+      "stock": 214,
+      "base_demand": "rising",
+      "supply": "good",
+      "min_margin": 0.3,
+      "source_url": "https://www.questsafety.com/showa-377-nitrile-chemical-resistant-gloves-large-377l",
+      "competitors": [
         {
-          "source": "Grainger",
-          "price": 97.8,
+          "source": "Amazon",
+          "price": 8.4,
           "stock": "In stock",
-          "freshness_hours": 18,
-          "match_score": 0.84
-        },
+          "freshness_hours": 8,
+          "match_score": 0.88
+        }
+      ]
+    },
+    {
+      "sku": "3M-8210",
+      "mpn": "8210",
+      "product": "3M 8210 N95 Particulate Respirator, Box of 20",
+      "category": "Respirators",
+      "brand": "3M",
+      "uom": "BX",
+      "current_price": 24.95,
+      "cost": 16.1,
+      "stock": 156,
+      "base_demand": "high",
+      "supply": "good",
+      "min_margin": 0.28,
+      "source_url": "https://www.questsafety.com/3m-8210-n95-particulate-respirator-box-of-20",
+      "competitors": [
         {
-          "source": "Zoro",
-          "price": 95.0,
+          "source": "Amazon",
+          "price": 26.8,
           "stock": "In stock",
-          "freshness_hours": 13,
+          "freshness_hours": 7,
+          "match_score": 0.92
+        }
+      ]
+    },
+    {
+      "sku": "UVEX-S3200",
+      "mpn": "S3200",
+      "product": "Uvex Genesis Safety Glasses, Clear Lens",
+      "category": "Eye Protection",
+      "brand": "Uvex",
+      "uom": "EA",
+      "current_price": 11.75,
+      "cost": 6.8,
+      "stock": 185,
+      "base_demand": "stable",
+      "supply": "good",
+      "min_margin": 0.31,
+      "source_url": "https://www.questsafety.com/uvex-genesis-safety-glasses-clear-lens-s3200",
+      "competitors": [
+        {
+          "source": "Amazon",
+          "price": 12.6,
+          "stock": "In stock",
+          "freshness_hours": 9,
+          "match_score": 0.9
+        }
+      ]
+    },
+    {
+      "sku": "MSA-10061535",
+      "mpn": "10061535",
+      "product": "MSA Advantage 200 LS Half Mask Respirator, Medium",
+      "category": "Respirators",
+      "brand": "MSA",
+      "uom": "EA",
+      "current_price": 38.9,
+      "cost": 26.4,
+      "stock": 72,
+      "base_demand": "stable",
+      "supply": "good",
+      "min_margin": 0.27,
+      "source_url": "https://www.questsafety.com/msa-advantage-200-ls-half-mask-respirator-medium-10061535",
+      "competitors": [
+        {
+          "source": "Amazon",
+          "price": 41.2,
+          "stock": "In stock",
+          "freshness_hours": 10,
+          "match_score": 0.87
+        }
+      ]
+    },
+    {
+      "sku": "DUP-TY120SWHLG",
+      "mpn": "TY120SWHLG",
+      "product": "DuPont Tyvek 400 Coveralls, Hood and Boots, Large",
+      "category": "Disposable Coveralls",
+      "brand": "DuPont Tyvek",
+      "uom": "EA",
+      "current_price": 15.25,
+      "cost": 10.4,
+      "stock": 92,
+      "base_demand": "rising",
+      "supply": "good",
+      "min_margin": 0.28,
+      "source_url": "https://www.questsafety.com/dupont-tyvek-400-coveralls-hood-boots-large-ty120swhlg",
+      "competitors": [
+        {
+          "source": "Amazon",
+          "price": 16.7,
+          "stock": "In stock",
+          "freshness_hours": 11,
+          "match_score": 0.86
+        }
+      ]
+    },
+    {
+      "sku": "ALLEGRO-9401",
+      "mpn": "9401",
+      "product": "Allegro Economy Spill Kit, Universal 5 Gallon",
+      "category": "Spill Response",
+      "brand": "Allegro",
+      "uom": "EA",
+      "current_price": 52.4,
+      "cost": 36.2,
+      "stock": 44,
+      "base_demand": "stable",
+      "supply": "good",
+      "min_margin": 0.27,
+      "source_url": "https://www.questsafety.com/allegro-economy-universal-spill-kit-5-gallon-9401",
+      "competitors": [
+        {
+          "source": "Amazon",
+          "price": 56.9,
+          "stock": "In stock",
+          "freshness_hours": 12,
           "match_score": 0.83
-        },
+        }
+      ]
+    },
+    {
+      "sku": "BRADY-65396",
+      "mpn": "65396",
+      "product": "Brady Lockout Tagout Padlock, Red",
+      "category": "Lockout Tagout",
+      "brand": "Brady",
+      "uom": "EA",
+      "current_price": 13.95,
+      "cost": 8.25,
+      "stock": 128,
+      "base_demand": "stable",
+      "supply": "good",
+      "min_margin": 0.29,
+      "source_url": "https://www.questsafety.com/brady-lockout-tagout-padlock-red-65396",
+      "competitors": [
         {
-          "source": "Fastenal",
-          "price": 96.4,
+          "source": "Amazon",
+          "price": 14.8,
           "stock": "In stock",
-          "freshness_hours": 20,
-          "match_score": 0.79
+          "freshness_hours": 9,
+          "match_score": 0.88
+        }
+      ]
+    },
+    {
+      "sku": "MCR-CL110AF",
+      "mpn": "CL110AF",
+      "product": "MCR Checklite Safety Glasses, Anti-Fog Clear Lens",
+      "category": "Eye Protection",
+      "brand": "MCR Safety",
+      "uom": "EA",
+      "current_price": 3.45,
+      "cost": 1.95,
+      "stock": 512,
+      "base_demand": "rising",
+      "supply": "good",
+      "min_margin": 0.32,
+      "source_url": "https://www.questsafety.com/mcr-checklite-safety-glasses-antifog-clear-lens-cl110af",
+      "competitors": [
+        {
+          "source": "Amazon",
+          "price": 3.95,
+          "stock": "In stock",
+          "freshness_hours": 6,
+          "match_score": 0.87
+        }
+      ]
+    },
+    {
+      "sku": "HOWARD-QB2HYG",
+      "mpn": "QB2HYG",
+      "product": "Howard Leight QB2HYG Banded Earplugs",
+      "category": "Hearing Protection",
+      "brand": "Howard Leight",
+      "uom": "EA",
+      "current_price": 5.85,
+      "cost": 3.25,
+      "stock": 233,
+      "base_demand": "stable",
+      "supply": "good",
+      "min_margin": 0.3,
+      "source_url": "https://www.questsafety.com/howard-leight-qb2hyg-banded-earplugs",
+      "competitors": [
+        {
+          "source": "Amazon",
+          "price": 6.4,
+          "stock": "In stock",
+          "freshness_hours": 8,
+          "match_score": 0.89
+        }
+      ]
+    },
+    {
+      "sku": "NORTH-7581P100",
+      "mpn": "7581P100",
+      "product": "Honeywell North 7581P100 Organic Vapor Cartridge P100 Filter Pair",
+      "category": "Respirator Cartridges",
+      "brand": "Honeywell North",
+      "uom": "PR",
+      "current_price": 25.6,
+      "cost": 17.8,
+      "stock": 66,
+      "base_demand": "rising",
+      "supply": "limited",
+      "min_margin": 0.28,
+      "source_url": "https://www.questsafety.com/honeywell-north-7581p100-organic-vapor-cartridge-filter-pair",
+      "competitors": [
+        {
+          "source": "Amazon",
+          "price": 27.9,
+          "stock": "Limited",
+          "freshness_hours": 10,
+          "match_score": 0.86
+        }
+      ]
+    },
+    {
+      "sku": "3M-6001",
+      "mpn": "6001",
+      "product": "3M 6001 Organic Vapor Cartridge, Pair",
+      "category": "Respirator Cartridges",
+      "brand": "3M",
+      "uom": "PR",
+      "current_price": 17.4,
+      "cost": 11.8,
+      "stock": 144,
+      "base_demand": "rising",
+      "supply": "good",
+      "min_margin": 0.29,
+      "source_url": "https://www.questsafety.com/3m-6001-organic-vapor-cartridge-pair",
+      "competitors": [
+        {
+          "source": "Amazon",
+          "price": 18.6,
+          "stock": "In stock",
+          "freshness_hours": 7,
+          "match_score": 0.91
+        }
+      ]
+    },
+    {
+      "sku": "BW-GAXT-H-DL",
+      "mpn": "GAXT-H-DL",
+      "product": "Honeywell BW GasAlert Extreme H2S Detector",
+      "category": "Gas Detection",
+      "brand": "Honeywell BW",
+      "uom": "EA",
+      "current_price": 309.5,
+      "cost": 235.0,
+      "stock": 18,
+      "base_demand": "stable",
+      "supply": "limited",
+      "min_margin": 0.26,
+      "source_url": "https://www.questsafety.com/honeywell-bw-gasalert-extreme-h2s-detector-gaxt-h-dl",
+      "competitors": [
+        {
+          "source": "Amazon",
+          "price": 329.0,
+          "stock": "Limited",
+          "freshness_hours": 13,
+          "match_score": 0.84
+        }
+      ]
+    },
+    {
+      "sku": "PYRA-RVG10L",
+      "mpn": "RVG10L",
+      "product": "Pyramex RVG10 Safety Vest, Lime Large",
+      "category": "Hi-Vis Apparel",
+      "brand": "Pyramex",
+      "uom": "EA",
+      "current_price": 9.25,
+      "cost": 5.45,
+      "stock": 301,
+      "base_demand": "stable",
+      "supply": "good",
+      "min_margin": 0.3,
+      "source_url": "https://www.questsafety.com/pyramex-rvg10-safety-vest-lime-large",
+      "competitors": [
+        {
+          "source": "Amazon",
+          "price": 10.15,
+          "stock": "In stock",
+          "freshness_hours": 8,
+          "match_score": 0.88
+        }
+      ]
+    },
+    {
+      "sku": "JUST-10301",
+      "mpn": "10301",
+      "product": "Justrite Type I Safety Can, 1 Gallon",
+      "category": "Flammables Storage",
+      "brand": "Justrite",
+      "uom": "EA",
+      "current_price": 48.75,
+      "cost": 33.4,
+      "stock": 58,
+      "base_demand": "stable",
+      "supply": "good",
+      "min_margin": 0.27,
+      "source_url": "https://www.questsafety.com/justrite-type-i-safety-can-1-gallon-10301",
+      "competitors": [
+        {
+          "source": "Amazon",
+          "price": 51.2,
+          "stock": "In stock",
+          "freshness_hours": 9,
+          "match_score": 0.86
+        }
+      ]
+    },
+    {
+      "sku": "DBI-1241460",
+      "mpn": "1241460",
+      "product": "3M DBI-SALA Shock Absorbing Lanyard, 6 ft",
+      "category": "Fall Protection",
+      "brand": "3M DBI-SALA",
+      "uom": "EA",
+      "current_price": 92.35,
+      "cost": 63.5,
+      "stock": 41,
+      "base_demand": "stable",
+      "supply": "good",
+      "min_margin": 0.27,
+      "source_url": "https://www.questsafety.com/3m-dbi-sala-shock-absorbing-lanyard-6-ft-1241460",
+      "competitors": [
+        {
+          "source": "Amazon",
+          "price": 98.8,
+          "stock": "In stock",
+          "freshness_hours": 12,
+          "match_score": 0.85
+        }
+      ]
+    },
+    {
+      "sku": "KIM-25676",
+      "mpn": "25676",
+      "product": "KleenGuard Nemesis Safety Glasses, Smoke Lens",
+      "category": "Eye Protection",
+      "brand": "KleenGuard",
+      "uom": "EA",
+      "current_price": 6.95,
+      "cost": 4.05,
+      "stock": 268,
+      "base_demand": "rising",
+      "supply": "good",
+      "min_margin": 0.31,
+      "source_url": "https://www.questsafety.com/kleenguard-nemesis-safety-glasses-smoke-lens-25676",
+      "competitors": [
+        {
+          "source": "Amazon",
+          "price": 7.6,
+          "stock": "In stock",
+          "freshness_hours": 7,
+          "match_score": 0.9
+        }
+      ]
+    },
+    {
+      "sku": "RADIANS-SV55-2ZGD-L",
+      "mpn": "SV55-2ZGD-L",
+      "product": "Radians Type R Class 2 Safety Vest, Green Large",
+      "category": "Hi-Vis Apparel",
+      "brand": "Radians",
+      "uom": "EA",
+      "current_price": 18.8,
+      "cost": 11.25,
+      "stock": 116,
+      "base_demand": "stable",
+      "supply": "good",
+      "min_margin": 0.3,
+      "source_url": "https://www.questsafety.com/radians-type-r-class-2-safety-vest-green-large-sv55-2zgd-l",
+      "competitors": [
+        {
+          "source": "Amazon",
+          "price": 20.3,
+          "stock": "In stock",
+          "freshness_hours": 11,
+          "match_score": 0.86
+        }
+      ]
+    },
+    {
+      "sku": "MOLDEX-6870",
+      "mpn": "6870",
+      "product": "Moldex 6870 PlugStation Earplug Dispenser, 500 Pairs",
+      "category": "Hearing Protection",
+      "brand": "Moldex",
+      "uom": "EA",
+      "current_price": 82.2,
+      "cost": 57.4,
+      "stock": 39,
+      "base_demand": "stable",
+      "supply": "good",
+      "min_margin": 0.28,
+      "source_url": "https://www.questsafety.com/moldex-6870-plugstation-earplug-dispenser-500-pairs",
+      "competitors": [
+        {
+          "source": "Amazon",
+          "price": 88.7,
+          "stock": "In stock",
+          "freshness_hours": 10,
+          "match_score": 0.87
         }
       ]
     }

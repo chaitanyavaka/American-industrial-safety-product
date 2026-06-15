@@ -1,14 +1,21 @@
 from __future__ import annotations
 
-import os
 import re
+import os
 from dataclasses import dataclass, field
 from typing import Any
 
-import requests
+from services.amazon_sandbox import AmazonSandboxMarketStore
+from services.amazon_scraper import (
+    AmazonProduct,
+    AmazonScraper,
+    AmazonScraperBlocked,
+    AmazonScraperError,
+    AmazonScraperUnavailable,
+    RobotsDisallowed,
+)
 
 
-COMPETITOR_HINTS = ("amazon", "grainger", "zoro", "fastenal", "uline")
 SIZE_TOKENS = ("xs", "s", "m", "l", "xl", "2xl", "3xl", "4xl", "small", "medium", "large")
 COLOR_TOKENS = (
     "black",
@@ -21,6 +28,7 @@ COLOR_TOKENS = (
     "orange",
     "red",
     "yellow",
+    "lime",
 )
 
 
@@ -35,232 +43,234 @@ class MarketFetchResult:
 
 
 class LiveMarketDataService:
-    """Fetch live competitor price observations from approved API providers."""
+    """Fetch Amazon-only competitor price observations for the pricing agent."""
 
-    provider_name = "SerpAPI Google Shopping"
+    provider_name = "Amazon"
 
-    def __init__(self, api_key: str | None = None):
-        self.api_key = api_key or os.getenv("SERPAPI_API_KEY")
-        self.location = os.getenv("SERPAPI_LOCATION", "United States")
+    def __init__(
+        self,
+        scraper: AmazonScraper | None = None,
+        max_observations: int | None = None,
+        include_competitor_details: bool | None = None,
+        use_sandbox: bool | None = None,
+    ):
+        self.max_observations = max_observations or self._env_int("QUEST_AMAZON_MAX_COMPETITORS", 12)
+        self.use_sandbox = self._sandbox_enabled() if use_sandbox is None else use_sandbox
+        self.sandbox_store = (
+            AmazonSandboxMarketStore(max_competitors=self.max_observations)
+            if self.use_sandbox
+            else None
+        )
+        self.scraper = scraper or AmazonScraper(
+            max_competitors=self.max_observations,
+            include_competitor_details=include_competitor_details,
+        )
 
     def fetch_for_product(self, sku: str, product: dict[str, Any] | None) -> MarketFetchResult:
-        queries = self._queries_for_product(sku, product)
-        query = queries[0]
-        if not self.api_key:
+        if not product:
             return MarketFetchResult(
-                status="not_configured",
+                status="catalog_not_found",
                 provider=self.provider_name,
-                query=query,
+                query=sku,
                 observations=[],
-                message="SERPAPI_API_KEY is not configured, so the backend used sample competitor data.",
-                rejected_observations=[],
+                message="SKU was not found in the Quest catalog, so Amazon competitor lookup was not run.",
             )
+
+        if self.sandbox_store is not None:
+            sandbox_result = self._fetch_from_sandbox(sku, product)
+            if sandbox_result is not None:
+                return sandbox_result
 
         try:
-            observations: list[dict[str, Any]] = []
-            rejected: list[dict[str, Any]] = []
-            executed_queries: list[str] = []
-            seen_keys: set[tuple[str, float, str]] = set()
+            discovery = self.scraper.discover_for_product(sku, product)
+        except AmazonScraperUnavailable as exc:
+            return self._empty_result("unavailable", sku, str(exc))
+        except RobotsDisallowed as exc:
+            return self._empty_result("robots_disallowed", sku, str(exc))
+        except AmazonScraperBlocked as exc:
+            return self._empty_result("verification_required", sku, str(exc))
+        except AmazonScraperError as exc:
+            return self._empty_result("error", sku, f"Amazon lookup could not complete: {exc}")
 
-            for item_query in queries:
-                payload = self._search_google_shopping(item_query)
-                executed_queries.append(item_query)
-                parsed_observations, parsed_rejected = self._parse_google_shopping(payload, sku, product)
-
-                for row in parsed_observations:
-                    key = (str(row.get("source", "")).lower(), float(row.get("price", 0) or 0), str(row.get("title", "")).lower())
-                    if key in seen_keys:
-                        continue
-                    seen_keys.add(key)
-                    observations.append(row)
-
-                for row in parsed_rejected:
-                    key = (str(row.get("source", "")).lower(), float(row.get("price", 0) or 0), str(row.get("title", "")).lower())
-                    if key in seen_keys:
-                        continue
-                    rejected.append(row)
-
-                if len(observations) >= 3:
-                    break
-        except requests.RequestException as exc:
+        if discovery.quest_listing is None:
             return MarketFetchResult(
-                status="error",
+                status="amazon_product_not_found",
                 provider=self.provider_name,
-                query=query,
+                query=discovery.query,
                 observations=[],
-                message=f"Live market provider failed: {exc}",
-                rejected_observations=[],
+                message="Amazon Product Not Found. No fallback competitor data was used.",
+                rejected_observations=discovery.rejected,
             )
 
-        observations.sort(key=lambda item: (-item["match_score"], -item["normalized_price"]))
-        rejected.sort(key=lambda item: (-item["match_score"], -item["price"]))
-        observations = observations[:6]
-        rejected = rejected[:8]
-
-        used_name_fallback = len(executed_queries) > 1
-        if len(observations) >= 3:
-            status = "live"
-            message = (
-                f"Using {len(observations)} comparable live observations; "
-                f"{len(rejected)} non-comparable offers were excluded."
-            )
-        elif observations:
-            status = "partial_live"
-            message = (
-                f"Only {len(observations)} comparable live observations found; "
-                "sample data may still be needed."
-            )
-        else:
-            status = "no_results"
-            message = "No competitor found in live market search."
-
-        if used_name_fallback:
-            message += " Product-name fallback search was used."
-
-        return MarketFetchResult(
-            status=status,
-            provider=self.provider_name,
-            query=" | ".join(executed_queries),
-            observations=observations,
-            message=message,
-            rejected_observations=rejected,
-        )
-
-    @staticmethod
-    def _queries_for_product(sku: str, product: dict[str, Any] | None) -> list[str]:
-        if not product:
-            return [sku]
-
-        primary_parts = [
-            product.get("mpn") or sku,
-            product.get("brand", ""),
-            product.get("product", ""),
-        ]
-        fallback_parts = [
-            product.get("brand", ""),
-            product.get("product", ""),
-        ]
-
-        queries: list[str] = []
-        for parts in (primary_parts, fallback_parts):
-            query = " ".join(str(part).strip() for part in parts if str(part).strip())
-            if query and query not in queries:
-                queries.append(query)
-        return queries or [sku]
-
-    def _search_google_shopping(self, query: str) -> dict[str, Any]:
-        response = requests.get(
-            "https://serpapi.com/search",
-            params={
-                "engine": "google_shopping",
-                "q": query,
-                "gl": "us",
-                "hl": "en",
-                "location": self.location,
-                "api_key": self.api_key,
-            },
-            timeout=20,
-        )
-        response.raise_for_status()
-        return response.json()
-
-    def _parse_google_shopping(
-        self,
-        payload: dict[str, Any],
-        sku: str,
-        product: dict[str, Any] | None,
-    ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-        rows = payload.get("shopping_results") or []
         observations: list[dict[str, Any]] = []
-        rejected: list[dict[str, Any]] = []
-        seen: set[tuple[str, float, str]] = set()
-
-        for row in rows:
-            price = self._extract_price(row)
-            if price is None or price <= 0:
+        rejected = list(discovery.rejected)
+        seen_keys: set[tuple[str, float, str]] = set()
+        for candidate in discovery.competitors:
+            observation = self._build_observation(candidate, product, discovery.quest_listing)
+            key = (
+                str(observation.get("asin") or observation.get("source", "")).lower(),
+                float(observation.get("price", 0) or 0),
+                str(observation.get("title", "")).lower(),
+            )
+            if key in seen_keys:
                 continue
-
-            source = str(row.get("source") or row.get("seller") or "Google Shopping").strip()
-            title = str(row.get("title") or "").strip()
-            key = (source.lower(), price, title.lower())
-            if key in seen:
-                continue
-            seen.add(key)
-
-            observation = self._build_observation(row, source, title, price, sku, product)
+            seen_keys.add(key)
             if observation["comparable"]:
                 observations.append(observation)
             else:
                 rejected.append(observation)
 
         observations.sort(key=lambda item: (-item["match_score"], item["normalized_price"]))
-        rejected.sort(key=lambda item: (-item["match_score"], item["price"]))
-        return observations[:6], rejected[:8]
+        rejected.sort(key=lambda item: (-float(item.get("match_score", 0) or 0), float(item.get("price", 0) or 0)))
+        observations = observations[: self.max_observations]
+        rejected = rejected[: max(self.max_observations, 8)]
+
+        if observations:
+            status = "live"
+            message = (
+                f"Using {len(observations)} comparable Amazon competitor observations; "
+                f"{len(rejected)} Amazon offers were excluded."
+            )
+        else:
+            status = "no_comparable_competitors"
+            message = "Quest product was found on Amazon, but no comparable Amazon competitors were found."
+
+        return MarketFetchResult(
+            status=status,
+            provider=self.provider_name,
+            query=discovery.query,
+            observations=observations,
+            message=message,
+            rejected_observations=rejected,
+        )
+
+    def _fetch_from_sandbox(self, sku: str, product: dict[str, Any]) -> MarketFetchResult | None:
+        if self.sandbox_store is None:
+            return None
+
+        record = self.sandbox_store.record_for_sku(sku)
+        if record is None:
+            return MarketFetchResult(
+                status="amazon_product_not_found",
+                provider=self.provider_name,
+                query=sku,
+                observations=[],
+                message="Amazon Product Not Found. No fallback competitor data was used.",
+                rejected_observations=[],
+            )
+
+        quest_listing = self.sandbox_store.quest_listing_for_record(record)
+        if quest_listing is None:
+            return MarketFetchResult(
+                status="amazon_product_not_found",
+                provider=self.provider_name,
+                query=self.sandbox_store.query_for_record(record),
+                observations=[],
+                message="Amazon Product Not Found. No fallback competitor data was used.",
+                rejected_observations=[],
+            )
+
+        observations: list[dict[str, Any]] = []
+        rejected: list[dict[str, Any]] = []
+        for candidate in self.sandbox_store.competitors_for_record(record):
+            observation = self._build_observation(candidate, product, quest_listing)
+            if observation["comparable"]:
+                observations.append(observation)
+            else:
+                rejected.append(observation)
+
+        observations.sort(key=lambda item: (-item["match_score"], item["normalized_price"]))
+        observations = observations[: self.max_observations]
+        rejected = rejected[: max(self.max_observations, 8)]
+
+        if observations:
+            status = "live"
+            message = (
+                f"Using {len(observations)} comparable Amazon competitor observations; "
+                f"{len(rejected)} Amazon offers were excluded."
+            )
+        else:
+            status = "no_comparable_competitors"
+            message = "Quest product was found on Amazon, but no comparable Amazon competitors were found."
+
+        return MarketFetchResult(
+            status=status,
+            provider=self.provider_name,
+            query=self.sandbox_store.query_for_record(record),
+            observations=observations,
+            message=message,
+            rejected_observations=rejected,
+        )
+
+    def _empty_result(self, status: str, query: str, message: str) -> MarketFetchResult:
+        return MarketFetchResult(
+            status=status,
+            provider=self.provider_name,
+            query=query,
+            observations=[],
+            message=message,
+            rejected_observations=[],
+        )
+
+    @staticmethod
+    def _env_int(name: str, default: int) -> int:
+        try:
+            return int(os.getenv(name, str(default)))
+        except ValueError:
+            return default
+
+    @staticmethod
+    def _sandbox_enabled() -> bool:
+        return os.getenv("QUEST_MARKET_DATA_MODE", "sandbox").strip().lower() == "sandbox"
 
     def _build_observation(
         self,
-        row: dict[str, Any],
-        source: str,
-        title: str,
-        price: float,
-        sku: str,
-        product: dict[str, Any] | None,
+        candidate: AmazonProduct,
+        product: dict[str, Any],
+        quest_listing: AmazonProduct,
     ) -> dict[str, Any]:
-        package = self._package_info(title)
-        normalized_price = self._normalized_price(price, package, product)
-        match_score = self._match_score(title, source, sku, product)
-        exclusion_reason = self._exclusion_reason(title, source, sku, product, package, match_score)
+        price = float(candidate.price or 0)
+        package = self._package_info(candidate.title)
+        normalized_price = self._normalized_price(price, package, product) if price > 0 else 0
+        match_score = self._competitor_match_score(candidate, product)
+        exclusion_reason = self._exclusion_reason(candidate, product, package, match_score)
+
+        seller = candidate.seller_name.strip()
+        brand = candidate.brand.strip() or self._brand_from_title(candidate.title)
+        source = seller or brand or "Amazon"
 
         return {
             "source": source,
+            "brand": brand,
+            "seller_name": seller,
             "price": round(price, 2),
             "normalized_price": round(normalized_price, 2),
-            "normalized_uom": (product or {}).get("uom", "EA"),
+            "normalized_uom": product.get("uom", "EA"),
             "package_quantity": package["quantity"],
             "package_type": package["type"],
             "package_confidence": package["confidence"],
-            "stock": self._stock_from_row(row),
+            "stock": candidate.availability or "Available",
+            "availability": candidate.availability or "Available",
             "freshness_hours": 0,
             "match_score": match_score,
-            "title": title,
-            "offer_sku": self._offer_identifier(title, sku, product),
-            "image": row.get("thumbnail") or row.get("serpapi_thumbnail"),
-            "link": row.get("link") or row.get("product_link"),
+            "title": candidate.title,
+            "offer_sku": candidate.asin,
+            "asin": candidate.asin,
+            "image": candidate.image_url,
+            "link": candidate.url,
             "provider": self.provider_name,
+            "quest_amazon_asin": quest_listing.asin,
+            "quest_amazon_url": quest_listing.url,
             "comparable": exclusion_reason is None,
             "exclusion_reason": exclusion_reason,
         }
 
     @staticmethod
-    def _extract_price(row: dict[str, Any]) -> float | None:
-        extracted = row.get("extracted_price")
-        if isinstance(extracted, (int, float)):
-            return float(extracted)
+    def _brand_from_title(title: str) -> str:
+        words = re.findall(r"[A-Za-z0-9&.-]+", title)
+        return " ".join(words[:2]) if words else ""
 
-        value = str(row.get("price") or "")
-        match = re.search(r"(\d+(?:,\d{3})*(?:\.\d{1,2})?)", value)
-        if not match:
-            return None
-        return float(match.group(1).replace(",", ""))
-
-    @staticmethod
-    def _stock_from_row(row: dict[str, Any]) -> str:
-        text = " ".join(
-            str(row.get(field) or "")
-            for field in ("delivery", "snippet", "tag", "badge")
-        ).lower()
-        if "out of stock" in text:
-            return "Out of stock"
-        if "in stock" in text:
-            return "In stock"
-        if "limited" in text:
-            return "Limited"
-        return "Available"
-
-    def _normalized_price(self, price: float, package: dict[str, Any], product: dict[str, Any] | None) -> float:
-        if not product:
-            return price
-
+    def _normalized_price(self, price: float, package: dict[str, Any], product: dict[str, Any]) -> float:
         expected = self._expected_package(product)
         offer_qty = max(float(package["quantity"]), 1.0)
         expected_qty = max(float(expected["quantity"]), 1.0)
@@ -274,37 +284,26 @@ class LiveMarketDataService:
 
     def _exclusion_reason(
         self,
-        title: str,
-        source: str,
-        sku: str,
-        product: dict[str, Any] | None,
+        candidate: AmazonProduct,
+        product: dict[str, Any],
         package: dict[str, Any],
         match_score: float,
     ) -> str | None:
-        if not product:
-            return "No Quest catalog product found for SKU."
+        if candidate.price is None or candidate.price <= 0:
+            return "Amazon offer did not expose a usable price."
+        if match_score < 0.55:
+            return "Low Amazon competitor relevance score."
 
-        text = f"{title} {source}".lower()
-        mpn = str(product.get("mpn", "")).lower()
-        brand = str(product.get("brand", "")).lower()
-        has_identifier = bool((mpn and mpn in text) or sku.lower() in text)
-
-        if match_score < 0.72:
-            return "Low product match score."
-        strong_name_match = match_score >= 0.86
-
-        if brand and brand not in text and not has_identifier and not strong_name_match:
-            return "Brand or MPN was not confirmed."
-        if mpn and not has_identifier and match_score < 0.82 and not strong_name_match:
-            return "MPN/SKU was not confirmed."
-
-        mismatch = self._attribute_mismatch(product, title)
+        mismatch = self._attribute_mismatch(product, candidate.title)
         if mismatch:
             return mismatch
 
         expected = self._expected_package(product)
         if expected["type"] == "case" and expected["quantity"] > 1 and package["confidence"] == "unknown":
             return "Package quantity could not be normalized to Quest case UOM."
+
+        if str(candidate.availability).lower() in {"out of stock", "currently unavailable"}:
+            return "Amazon offer is not currently available."
 
         return None
 
@@ -349,21 +348,6 @@ class LiveMarketDataService:
         return {"quantity": 1, "type": "each", "confidence": "unknown"}
 
     @staticmethod
-    def _offer_identifier(title: str, sku: str, product: dict[str, Any] | None) -> str:
-        text = title.lower()
-        if sku.lower() in text:
-            return sku
-        if product:
-            mpn = str(product.get("mpn", ""))
-            if mpn and mpn.lower() in text:
-                return mpn
-
-        for token in re.findall(r"\b[A-Z0-9][A-Z0-9-]{4,}\b", title):
-            if any(char.isdigit() for char in token):
-                return token
-        return ""
-
-    @staticmethod
     def _attribute_mismatch(product: dict[str, Any], offer_title: str) -> str | None:
         product_text = str(product.get("product", "")).lower()
         offer_text = offer_title.lower()
@@ -398,28 +382,37 @@ class LiveMarketDataService:
         return ""
 
     @staticmethod
-    def _match_score(title: str, source: str, sku: str, product: dict[str, Any] | None) -> float:
-        text = f"{title} {source}".lower()
-        score = 0.58
-        if sku.lower() in text:
-            score += 0.18
-        if product:
-            mpn = str(product.get("mpn", "")).lower()
-            brand = str(product.get("brand", "")).lower()
-            if mpn and mpn in text:
-                score += 0.2
-            if brand and brand in text:
-                score += 0.12
-            title_tokens = {
-                token
-                for token in re.findall(r"[a-z0-9]+", str(product.get("product", "")).lower())
-                if len(token) >= 4
-            }
-            if title_tokens:
-                found = sum(1 for token in title_tokens if token in text)
-                score += min(0.15, found / len(title_tokens) * 0.15)
-                if found >= max(2, min(4, len(title_tokens))):
-                    score += 0.05
-        if any(name in source.lower() for name in COMPETITOR_HINTS):
+    def _competitor_match_score(candidate: AmazonProduct, product: dict[str, Any]) -> float:
+        product_tokens = LiveMarketDataService._normalized_tokens(product.get("product", ""))
+        category_tokens = LiveMarketDataService._normalized_tokens(product.get("category", ""))
+        offer_tokens = LiveMarketDataService._normalized_tokens(candidate.title)
+        if not offer_tokens:
+            return 0.0
+
+        title_overlap = len(product_tokens & offer_tokens) / max(len(product_tokens), 1)
+        category_overlap = len(category_tokens & offer_tokens) / max(len(category_tokens), 1) if category_tokens else 0
+        score = 0.45 + min(0.28, title_overlap * 0.28) + min(0.16, category_overlap * 0.16)
+        if candidate.price and candidate.price > 0:
             score += 0.05
+        if candidate.sponsored:
+            score += 0.02
+        if str(product.get("brand", "")).lower() in candidate.title.lower():
+            score += 0.04
         return round(min(score, 0.98), 2)
+
+    @staticmethod
+    def _normalized_tokens(value: Any) -> set[str]:
+        stop = {
+            "the",
+            "and",
+            "with",
+            "for",
+            "from",
+            "series",
+            "safety",
+            "product",
+            "products",
+            "quest",
+        }
+        text = str(value or "").lower().replace("&", " and ")
+        return {token for token in re.findall(r"[a-z0-9]+", text) if len(token) >= 4 and token not in stop}

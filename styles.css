@@ -600,6 +600,18 @@ select:focus {
   margin-top: 8px;
 }
 
+.row-actions {
+  justify-content: flex-end;
+  margin-top: 0;
+}
+
+.row-actions .primary-button.compact,
+.row-actions .ghost-button {
+  min-width: 82px;
+  min-height: 36px;
+  padding: 0 10px;
+}
+
 .success-note {
   color: #24593a;
 }

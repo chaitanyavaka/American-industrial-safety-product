@@ -4,97 +4,99 @@
 
 The backend uses the `Quest Price Intelligence Agent` version `QPIA-1.0`.
 
-This is not a single black-box model. It is a rule-and-market pricing agent that
-uses Quest catalog data, competitor market observations, user demand input,
-inventory pressure, strategy selection, margin guardrails, and approval routing
-rules.
+This is a rule-and-market pricing agent that uses Quest catalog data, Amazon-only
+competitor observations, user demand input, inventory pressure, strategy
+selection, margin guardrails, and approval routing rules.
 
 ## Sub-Agents
 
 | Agent | What It Does | Basis |
 | --- | --- | --- |
 | Catalog Matcher Agent | Matches the entered SKU or MPN to the Quest catalog. | SKU, MPN, product title, brand, category, UOM, current price, cost, stock, source URL. |
-| Market Intelligence Agent | Reads market price observations. | Amazon, Grainger, Zoro, Fastenal, Uline, regional distributors, manufacturer feed examples. |
-| Demand Signal Agent | Converts user demand input into a price factor. | Low, stable, rising, high. |
+| Market Intelligence Agent | Reads Amazon competitor price observations. | Amazon title, brand, price, availability, ASIN, seller, image, URL, package quantity, UOM, and match score. |
+| Demand Signal Agent | Converts demand units into a price factor. | Low, stable, rising, high. |
 | Margin Guardrail Agent | Prevents unsafe pricing below margin floor. | Product cost and minimum margin. |
-| Risk Router Agent | Decides low, medium, or high risk. | Confidence, price movement, inventory/supply flags, respiratory/safety category flags. |
+| Risk Router Agent | Decides low, medium, or high risk. | Confidence, price movement, inventory/supply flags, respiratory/safety category flags, and missing Amazon data. |
 | Approval Agent | Chooses the review lane. | Low risk auto approval, medium risk bulk review, high risk exception review. |
 
 ## User Inputs
 
-The React frontend sends this payload to Flask:
+The React frontend sends catalog-wide requests to Flask:
+
+```json
+{
+  "strategy": "balanced",
+  "overrides": {
+    "PR501M": {
+      "strategy": "protect_margin",
+      "demand_units": "7"
+    }
+  }
+}
+```
+
+Single-SKU analysis is also supported:
 
 ```json
 {
   "sku": "PR501M",
-  "demand": "high",
   "strategy": "protect_margin",
-  "stock_override": 7,
-  "use_live_market": true
+  "stock_override": 7
 }
 ```
 
-Fields:
+## Amazon Competitor Extraction
 
-- `sku`: Quest SKU or manufacturer part number.
-- `demand`: `low`, `stable`, `rising`, or `high`.
-- `strategy`: `balanced`, `protect_margin`, `win_share`, or `clear_inventory`.
-- `stock_override`: optional number to simulate real-time inventory.
-- `use_live_market`: when true, Flask tries to fetch live competitor prices
-  before calculating the recommendation.
+The live market provider is Amazon.
 
-## Live Competitor Extraction
-
-The current live provider is `SerpAPI Google Shopping`.
-
-The backend file is:
+The backend files are:
 
 ```text
 market_data.py
+services/amazon_sandbox.py
+services/amazon_scraper.py
+data/amazon_sandbox_market.json
 ```
 
-The provider searches by:
+Demo mode reads `data/amazon_sandbox_market.json` first. Each SKU in the
+40-product catalog has a stored Quest Amazon listing and 12 Amazon competitor
+offers. Live scraper refresh remains available when sandbox mode is disabled.
 
-```text
-MPN + brand + product title
-```
+The live scraper searches Amazon for the exact Quest catalog product using:
 
-For example, a Quest SKU such as `PR501M` becomes a product query using its MPN,
-brand, and title. The provider then returns structured shopping observations:
-
-- Source or seller.
+- SKU.
+- MPN.
+- Brand.
 - Product title.
-- Extracted price.
-- Product image when the provider returns one.
-- Stock/delivery text.
-- Product link.
-- Visible offer SKU/MPN when it can be detected from the title.
+- Package quantity.
+- Unit of measure.
+
+If the exact Quest product cannot be verified on Amazon, the market result is
+marked `Amazon Product Not Found` and no competitor fallback is used.
+
+If the exact product is found, the scraper discovers competing Amazon products
+from Amazon search results and related product areas. The market adapter returns:
+
+- Product title.
+- Brand.
+- Price.
+- Availability.
+- ASIN.
+- Product URL.
+- Image URL.
+- Package quantity.
+- Seller name when visible.
+- Normalized price.
 - Match score.
-- Freshness marker.
+- Exclusion reason for rejected rows.
 
-Direct Amazon page scraping is not used. For production, use approved APIs such
-as SerpAPI, Keepa, DataForSEO, distributor APIs, or manufacturer feeds.
-
-The backend loads the key from:
-
-```text
-.env
-```
-
-Put your real key here:
-
-```text
-SERPAPI_API_KEY=your_serpapi_key_here
-SERPAPI_LOCATION=United States
-```
-
-If the key is missing or fewer than three usable live observations are found, the
-backend falls back to the sample competitor rows in `data/catalog.json` and marks
-the result as fallback in the UI.
+The default comparable competitor cap is 12. Catalog-wide runs use faster
+Amazon result-card extraction, while optional detail-page enrichment can be
+enabled for deeper single-product lookups.
 
 ## Unit Normalization and Exclusions
 
-Safety products are difficult to price-match because the same MPN can appear as:
+Safety products are difficult to price-match because offers can appear as:
 
 - 1 pair.
 - 1 each.
@@ -102,14 +104,15 @@ Safety products are difficult to price-match because the same MPN can appear as:
 - 1 case of 144.
 - Different size.
 - Different color.
+- Different dimension.
 - Different protection rating.
 
-The live market service now separates results into two groups:
+The market service separates rows into two groups:
 
 | Group | Used For Pricing | UI Behavior |
 | --- | --- | --- |
-| Comparable offers | Yes | Shown in the normalized market check. |
-| Excluded offers | No | Shown separately with the exclusion reason. |
+| Comparable Amazon offers | Yes | Used in the normalized market check. |
+| Excluded Amazon offers | No | Returned with an exclusion reason. |
 
 The pricing engine uses `normalized_price` when available:
 
@@ -120,16 +123,12 @@ normalized_price = raw_offer_price adjusted to Quest UOM
 Examples:
 
 ```text
-Quest UOM = EA, live offer = box of 12
+Quest UOM = EA, Amazon offer = box of 12
 normalized_price = raw_offer_price / 12
 
-Quest UOM = CS of 30, live offer = each
+Quest UOM = CS of 30, Amazon offer = each
 normalized_price = raw_offer_price * 30
 ```
-
-If package quantity, MPN, size, color, or other attributes cannot be verified, the
-row is excluded from pricing. This prevents a case price from accidentally being
-compared as an each price.
 
 ## Pricing Formula
 
@@ -189,21 +188,16 @@ The confidence score is based on:
 - Product match score.
 - Size of the recommended price movement.
 
-Penalties:
-
-- Stale competitor data reduces confidence.
-- Weak match scores reduce confidence.
-- Wide market spread reduces confidence.
-- Large price movement reduces confidence.
-- Fewer than three competitor observations reduces confidence.
+No comparable Amazon observations produces low confidence and routes to exception
+review.
 
 ## Risk Routing
 
 | Risk | Basis | Route |
 | --- | --- | --- |
-| Low | Confidence >= 85%, price movement <= 5%, no policy flags. | Auto approve |
-| Medium | Confidence >= 65%, movement within 15%, no severe policy flags. | Bulk review |
-| High | Confidence < 65%, movement > 15%, low stock, restricted category, or policy flag. | Exception review |
+| Low | Confidence >= 85%, price movement <= 7%, no policy flags. | Auto approve |
+| Medium | Confidence >= 65%, movement <= 20%, no policy flags. | Bulk review |
+| High | Confidence < 65%, no comparable Amazon competitors, movement > 20%, low stock, restricted category, or policy flag. | Exception review |
 
 ## Policy Flags
 
@@ -215,30 +209,17 @@ The agent raises policy flags for:
 - Safety-critical respiratory categories.
 - Unknown SKU.
 
-Any policy flag pushes the recommendation to high risk and exception review.
-
-## Preview Requirements Returned to the Frontend
-
-For every SKU analysis, Flask returns requirements the frontend should show:
-
-- SKU, MPN, brand, category, UOM, current price, cost, stock, source URL.
-- Market min, max, average, median, freshness, stock state, and match score.
-- Demand input, strategy input, margin floor, recommended price, confidence,
-  risk, and route.
-- Audit fields: old price, new price, who approved, why, when, and model version.
-- Approval route requirements based on risk.
+Any policy flag routes the recommendation to high risk and exception review.
 
 ## Example
 
 For SKU `PR501M` with high demand and low stock:
 
 1. Catalog Matcher Agent finds the Quest record.
-2. Market Intelligence Agent checks competitor prices.
-3. Demand Signal Agent applies a `+5.5%` demand factor.
-4. Inventory pressure applies an additional stock factor.
-5. Margin Guardrail Agent checks the cost floor.
-6. Risk Router Agent sees low stock and respiratory category flags.
-7. Approval Agent routes the item to exception review.
-
-The UI then previews the recommended price, confidence, risk, route, reasons,
-competitor signals, and required approval controls.
+2. Market Intelligence Agent checks Amazon for the exact Quest product.
+3. If Amazon verifies the Quest product, Amazon competitor products are collected.
+4. Demand Signal Agent applies a `+5.5%` demand factor.
+5. Inventory pressure applies an additional stock factor.
+6. Margin Guardrail Agent checks the cost floor.
+7. Risk Router Agent evaluates confidence, movement, and policy flags.
+8. Approval Agent routes the item to auto approval, bulk review, or exception review.
